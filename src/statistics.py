@@ -10,6 +10,8 @@ api = wandb.Api()
 WANDB_ENTITY = "mjjackey-university-of-southampton"
 WANDB_PROJECT = "goemotion_softinfonce"
 GROUPS = [
+    "jac_exp_stable_neg_ov64",
+    "exp_stable_ov_neg64",
     "norm_ov_neg_b64",
     "improve_ov_b64",
     # "new_ov_b64",
@@ -127,7 +129,7 @@ def get_wandb_bayes():
         })
 
     df = pd.DataFrame(rows)
-    print(df["state"].value_counts(dropna=False)) # 统计每种状态数量
+    print(df["state"].value_counts(dropna=False)) # make a statistics of each state
     df_sorted = df.sort_values("composite_score", ascending=False,na_position="last")
 
     print("==== Top10 candidates ====")
@@ -147,7 +149,7 @@ def check_sweep_bayes():
     sweep_id = "wqqz39ya"
     api = wandb.Api()
     sweep = api.sweep(f"{WANDB_ENTITY}/{project}/{sweep_id}")
-    # 获取所有唯一参数组合
+    # Get unique hyperparameter candidates
     param_set = set()
     for r in sweep.runs:
         cfg = r.config

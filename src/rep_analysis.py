@@ -92,14 +92,6 @@ def calc_per_class_f1(all_labels, all_preds,num_classes,train_class_counts,filep
         # concatenate to one row：27 + 3 = 30 elements
         row_all = np.concatenate([per_class_f1, group_avg_f1])
         np.save(f"{filepath}_f1_one_row.npy", row_all)
-
-    # ===================== 【4】W&B log（你在用wandb，直接上报） =====================
-    # if wandb != None:
-    #     wandb.log({
-    #         "eval/many_f1": many_f1_mean,
-    #         "eval/medium_f1": medium_f1_mean,
-    #         "eval/few_f1": few_f1_mean,
-    #     })
     
     return per_class_f1, many_f1_mean,medium_f1_mean,few_f1_mean
 
@@ -224,15 +216,15 @@ def get_per_class_f1(prefix:str,seed):
 
 def compute_classwise_avg_jaccard(train_dataset, num_classes=27):
     """
-    输入：训练集dataset，每个样本包含 label（单标签） + lbl_set（原始多标签集合）
-    返回：class_avg_jaccard: array[27], class_avg_jaccard[c] = 类别c内部样本两两Jaccard均值
+    Args: train dataset, where each sample contains label (single label) + lbl_set (original multi-label set)
+    Returns: class_avg_jaccard: array[27], class_avg_jaccard[c] = mean pairwise Jaccard similarity of samples within class c
     """
-    # 1. 按类别收集所有样本的原始label_set
+    # 1. label_set Collect all samples' original label_set by class
     cls_label_sets = [[] for _ in range(num_classes)]
     for sample in train_dataset:
         # TODO
-        c = sample[1]  # 单标签
-        lbl_set = sample[3] # Python set，原始多标签集合
+        c = sample[1]  # Single lable
+        lbl_set = sample[3] # Python set，original multi-label set
         cls_label_sets[c].append(lbl_set)
 
     class_avg_jaccard = np.zeros(num_classes)
@@ -240,12 +232,12 @@ def compute_classwise_avg_jaccard(train_dataset, num_classes=27):
         set_list = cls_label_sets[c]
         n = len(set_list)
         if n <= 1:
-            # 类别只有1个样本，无样本对，置0
+            # If the class has only 1 sample, there are no sample pairs, set to 0
             class_avg_jaccard[c] = 0.0
             continue
         total_jac = 0.0
         pair_cnt = 0
-        # 遍历类别内全部两两样本对
+        # Iterate over all pairwise samples within the class
         for i in range(n):
             for j in range(i+1, n):
                 s_i = set_list[i]
@@ -291,20 +283,20 @@ def get_1seed_overlap_f1(per_class_f1,class_avg_jaccard):
     return high_overlap_f1_mean,low_overlap_f1_mean
 
 
-def get_1seed_cross_tailed_jac_f1():
+def get_1seed_cross_tailed_jac_f1(per_class_f1,class_avg_jaccard):
     _,_,_,many_cls_idx,medium_cls_idx,few_cls_idx=get_train_dataset()
 
-    class_avg_jaccard = np.load("../output/class_avg_jaccard.npy")
+    # class_avg_jaccard = np.load("../output/class_avg_jaccard.npy")
     jac_med = np.median(class_avg_jaccard)
     high_mask = class_avg_jaccard >= jac_med
     low_mask = class_avg_jaccard < jac_med
 
-    per_class_f1 = np.array([
-        0.7790, 0.8802, 0.5387, 0.4057, 0.5932, 0.5868, 0.5165,
-        0.7292, 0.6471, 0.4076, 0.5656, 0.5860, 0.6512, 0.4839,
-        0.7704, 0.9159, 0.0000, 0.6462, 0.8284, 0.6923, 0.6432,
-        0.3636, 0.3308, 0.6667, 0.6327, 0.6571, 0.5829
-        ])
+    # per_class_f1 = np.array([
+    #     0.7790, 0.8802, 0.5387, 0.4057, 0.5932, 0.5868, 0.5165,
+    #     0.7292, 0.6471, 0.4076, 0.5656, 0.5860, 0.6512, 0.4839,
+    #     0.7704, 0.9159, 0.0000, 0.6462, 0.8284, 0.6923, 0.6432,
+    #     0.3636, 0.3308, 0.6667, 0.6327, 0.6571, 0.5829
+    #     ])
 
     # ========== 2. Build 2 × 3 cross grouping mask ==========
     # create boolean mask for each long-tail group

@@ -115,12 +115,12 @@ def set_seed(args):
     torch.cuda.manual_seed_all(args.seed)
 
 def wandb_para_search_strag(high_overlap_f1,macro_f1,many_f1,few_f1,medium_f1):
-     # 基线阈值：使用你原来默认参数(λ=0.1, τ_ov=0.5, α=5.0)得到的指标作为下限
+    # Baseline thresholds: use the metrics obtained by the original default parameters (λ=0.1, τ_ov=0.5, α=5.0) as the lower limit
     base_many = 0.6899
     base_few = 0.5473
     base_medium = 0.5340
-    drop_tol = 0.02  # 允许最大下跌幅度，超过就惩罚
-    drop_tol_soft = 0.04   # medium宽松阈值，允许更大下跌
+    drop_tol = 0.02  # allow a maximum drop of 0.02, penalty if exceeded
+    drop_tol_soft = 0.04    # medium threshold, allow a larger drop
 
     composite_score = 0.8 * high_overlap_f1 + 0.2 * macro_f1
 
@@ -131,7 +131,7 @@ def wandb_para_search_strag(high_overlap_f1,macro_f1,many_f1,few_f1,medium_f1):
     if few_f1 < base_few - drop_tol:
         penalty += 0.2
 
-    # Soft constraint for medium：只在暴跌的时候才罚，小幅下跌不惩罚
+    # Soft constraint for medium：penalty for large drop, no penalty for small drop
     # if medium_f1 < base_medium - drop_tol_soft:
     #     penalty += 0.15    
 
@@ -147,7 +147,7 @@ def wandb_para_search_strag2(high_overlap_f1,macro_f1,many_f1,medium_f1,few_f1):
     max_allowed_gap_few = 0.22
     gap_few = many_f1 - few_f1
     if gap_few > max_allowed_gap_few:
-        # 超出部分乘以惩罚系数
+        # multipy the excess part by the penalty coefficient
         penalty += (gap_few - max_allowed_gap_few) * penalty_coeff 
 
     # Constraint 2: gap between many and medium (new added)
@@ -156,7 +156,7 @@ def wandb_para_search_strag2(high_overlap_f1,macro_f1,many_f1,medium_f1,few_f1):
     # if gap_medium > max_allowed_gap_medium:
     #     penalty += (gap_medium - max_allowed_gap_medium) * penalty_coeff
 
-    # 可选：many本身不能过低（防止many直接崩）
+    # optional: many cannot be too low (to prevent many from collapsing directly)
     min_many_f1 = 0.55
     if many_f1 < min_many_f1:
         penalty += (min_many_f1 - many_f1) * 2.0

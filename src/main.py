@@ -137,10 +137,10 @@ def eval_or_test(model, loader, mode, train_class_counts,train_dataset,epoch,glo
     if mode == 'Eval':
         composite_score = wandb_para_search_strag2(high_overlap_f1, macro_f1, many_f1, medium_f1, few_f1)
 
-        # 上传到wandb，贝叶斯优化最大化这个 composite_score
+        # Upload to wandb，bayesian maximise the composite_score
         wandb.log({
             "epoch": epoch,
-            "composite_score": composite_score, # <-- 贝叶斯优化目标
+            "composite_score": composite_score, 
             "val_high_overlap_f1": high_overlap_f1,
             "val_many_f1": many_f1,
             "val_medium_f1": medium_f1,
@@ -263,10 +263,6 @@ def main():
                             'train_acc': train_acc,
                             'train_f1': train_f1,
                             'train_macro_f1': train_macro_f1,
-                            # 'eval_loss': eval_loss,
-                            # 'eval_acc': eval_acc,
-                            # 'eval_f1': eval_f1,
-                            # 'eval_macro_f1': eval_macro_f1
                         },step=global_step)
             eval_loss, eval_acc, eval_f1, eval_macro_f1 = eval_or_test(model, valid_loader, 'Eval', \
                                                                     train_class_counts,trainset,epoch,global_step)
@@ -286,13 +282,7 @@ def main():
         model.load_state_dict(state_dict,strict=False)
         test_loss, test_acc, test_weighted_f1, test_macro_f1 = eval_or_test(model, test_loader, 'Test', \
                                                                 train_class_counts, trainset, epoch, global_step)
-        # print('test_acc: ', {test_acc}, 'test_weighted_f1: ', {test_weighted_f1}, 'test_macro_f1: ', {test_macro_f1})
-        # wandb.log({
-        #     'test_loss': test_loss,
-        #     'test_acc': test_acc,
-        #     'test_weighted_f1': test_weighted_f1,
-        #     'test_macro_f1': test_macro_f1,
-        # },global_step)
+        
 
         wandb.summary["test_acc"] = test_acc
         wandb.summary["test_weighted_f1"] = test_weighted_f1

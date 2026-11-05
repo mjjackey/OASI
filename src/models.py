@@ -207,25 +207,30 @@ class CrossEncoder(nn.Module):
         )  # [B,B]
 
         # 3. Precompute Jaccard overlap o_ij [B,B]
-        jac_ov_sim = torch.zeros((B,B), dtype=torch.float32, device=features_norm.device)
-        for i in range(B):
-            for j in range(B):
-                si = lbl_set_list[i]
-                sj = lbl_set_list[j]
-                inter = len(si & sj)
-                union = len(si | sj)
-                jac_ov_sim[i,j] = inter / union if union > 0 else 0.0
+        # jac_ov_sim = torch.zeros((B,B), dtype=torch.float32, device=features_norm.device)
+        # for i in range(B):
+        #     for j in range(B):
+        #         si = lbl_set_list[i]
+        #         sj = lbl_set_list[j]
+        #         inter = len(si & sj)
+        #         union = len(si | sj)
+        #         jac_ov_sim[i,j] = inter / union if union > 0 else 0.0
         
         # ============= 3. Vectorized Jaccard overlap (REPLACE double for loop) =============
         # Build binary matrix [B, num_cls]: one-hot for raw label set
-        # binary_label_mat = torch.zeros((B, num_cls), dtype=torch.float32, device=features_norm.device)
-        # for idx, label_set in enumerate(lbl_set_list):
-        #     binary_label_mat[idx, list(label_set)] = 1.0
-        # # intersection: A & B
-        # inter = torch.matmul(binary_label_mat, binary_label_mat.T)
-        # # union: A + B - A & B
-        # union = binary_label_mat.sum(dim=1, keepdim=True) + binary_label_mat.sum(dim=0, keepdim=True) - inter
-        # jac_ov_sim = torch.where(union > 0, inter / union, torch.zeros_like(inter))
+        binary_label_mat = torch.zeros((B, num_cls), dtype=torch.float32, device=features_norm.device)
+        for idx, label_set in enumerate(lbl_set_list):
+            label_list = list(label_set)
+            # Remove the neutral label 27
+            valid_labels = [lid for lid in label_list if 0 <= lid < num_cls and lid != 27]
+            if len(valid_labels) > 0:
+                binary_label_mat[idx, valid_labels] = 1.0
+
+        # intersection: A & B
+        inter = torch.matmul(binary_label_mat, binary_label_mat.T)
+        # union: A + B - A & B
+        union = binary_label_mat.sum(dim=1, keepdim=True) + binary_label_mat.sum(dim=0, keepdim=True) - inter
+        jac_ov_sim = torch.where(union > 0, inter / union, torch.zeros_like(inter))
            
         # Overlap-aware soft weight w_ov
         w_ov = torch.where(
@@ -240,14 +245,14 @@ class CrossEncoder(nn.Module):
         # --------Hard Negative weight w_ov: higher Jaccard overlap -> larger weight --------
         # sigmoid_neg = 1.0 / (1.0 + torch.exp(-k_n * (jac_ov_sim - t_n)))
         # w_ov_base = 1.0 + w_alpha * sigmoid_neg
-        # 门控mask：o_ik <= t_n → easy negative，强制weight=1
+        # gating mask：o_ik <= t_n → easy negative，force weight=1
         # mask_hard_neg = (jac_ov_sim > t_n).float()
         # w_ov = torch.where(mask_hard_neg > 0, w_ov_base, torch.ones_like(w_ov_base))
 
         # # ------Hard Positive weight w_annotator: lower annotator agreement -> larger weight --------
         # sigmoid_pos = 1.0 / (1.0 + torch.exp(k_p * (s_pos - t_p)))
         # w_ann_base = 1.0 + w_alpha * sigmoid_pos
-        # 门控mask：s_pos >= t_p → easy positive，强制weight=1
+        # gating mask：s_pos >= t_p → easy positive，force weight=1
         # mask_hard_pos = (s_pos < t_p).float()
         # w_annotator = torch.where(mask_hard_pos > 0, w_ann_base, torch.ones_like(w_ann_base))
 
@@ -275,13 +280,24 @@ class CrossEncoder(nn.Module):
 
         exp_sim = torch.exp(sim_z / tau)
 
+        pos_cnt = torch.sum(pos_candidate_mask.float(), dim=-1, keepdim=False)
+        # avoid divide by zero
+        pos_cnt_safe = torch.where(pos_cnt > eps, pos_cnt, torch.ones_like(pos_cnt))
+        pos_cnt_safe = pos_cnt_safe.squeeze(-1)
         # numerator: sum over valid positive pairs: w_total * exp(sim_ij/tau)
         if SUPCONBASE == True:
-            numerator = torch.sum(exp_sim  * pos_candidate_mask.float(), dim=-1)
-             # denominator: sum over all j≠i (all candidates, positive + negative)
-            denominator = torch.sum(exp_sim * self_mask.float(), dim=-1)  # [B]
+            # numerator = torch.sum(exp_sim  * pos_candidate_mask.float(), dim=-1)
+            #  # denominator: sum over all j≠i (all candidates, positive + negative)
+            # denominator = torch.sum(exp_sim * self_mask.float(), dim=-1)  # [B]
+
+            # original vanilla SupCon: average over positive pairs
+            pos_sum_exp = torch.sum(exp_sim  * pos_candidate_mask.float(), dim=-1)
+            numerator = pos_sum_exp / pos_cnt_safe   # <--- / |P_i|
+            denominator = torch.sum(exp_sim * self_mask.float(), dim=-1)
         if FULLMODE == True:
             pos_total = torch.sum(exp_sim * w_annotator_norm * pos_candidate_mask.float(), dim=-1) # [B]
+            # group normalisation do net divide by |P_i|
+            # pos_total = pos_total / pos_cnt_safe
             neg_total = torch.sum(exp_sim * w_ov_norm * neg_candidate_mask.float(), dim=-1)
             numerator = pos_total
             denominator = pos_total + neg_total
