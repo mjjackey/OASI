@@ -193,8 +193,8 @@ def main():
         # model = RobertaForSequenceClassification.from_pretrained(args.encoder_type, num_labels=num_classes)
         # # Ensure classifier head matches 27 classes even if ckpt config differs.
         # model.classifier = torch.nn.Linear(model.config.hidden_size, num_classes)
-        state_dict = torch.load(ckpt_path, map_location=args.device)
-        model.load_state_dict(state_dict,strict=False)
+        checkpoint = torch.load(ckpt_path, map_location=args.device)
+        model.load_state_dict(checkpoint["model_state_dict"])
 
     model.to(args.device)
     # Gradient checkpointing
