@@ -296,7 +296,7 @@ class CrossEncoder(nn.Module):
             denominator = torch.sum(exp_sim * self_mask.float(), dim=-1)
         if FULLMODE == True:
             pos_total = torch.sum(exp_sim * w_annotator_norm * pos_candidate_mask.float(), dim=-1) # [B]
-            # group normalisation do net divide by |P_i|
+            ### group normalisation do not divide by |P_i|
             # pos_total = pos_total / pos_cnt_safe
             neg_total = torch.sum(exp_sim * w_ov_norm * neg_candidate_mask.float(), dim=-1)
             numerator = pos_total

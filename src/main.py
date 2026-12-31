@@ -2,6 +2,7 @@ import argparse
 from collections import Counter
 import gc
 import sys, os
+from tabnanny import check
 from turtle import mode
 import torch
 import random
@@ -194,7 +195,7 @@ def main():
         # # Ensure classifier head matches 27 classes even if ckpt config differs.
         # model.classifier = torch.nn.Linear(model.config.hidden_size, num_classes)
         checkpoint = torch.load(ckpt_path, map_location=args.device)
-        model.load_state_dict(checkpoint["model_state_dict"])
+        model.load_state_dict(checkpoint["model_state_dict"],strict=True)
 
     model.to(args.device)
     # Gradient checkpointing
@@ -278,8 +279,8 @@ def main():
 
         print(f'----------- test -------------')
         # model.load_state_dict(ckpt_path, map_location=args.device)
-        state_dict = torch.load(ckpt_path, map_location=args.device)
-        model.load_state_dict(state_dict,strict=False)
+        checkpoint = torch.load(ckpt_path, map_location=args.device)
+        model.load_state_dict(checkpoint["model_state_dict"],strict=True)
         test_loss, test_acc, test_weighted_f1, test_macro_f1 = eval_or_test(model, test_loader, 'Test', \
                                                                 train_class_counts, trainset, epoch, global_step)
         
