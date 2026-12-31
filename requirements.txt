@@ -1,26 +1,19 @@
-# Basic Data & Utilities
-pyarrow==12.0.1
-networkx==3.1
-plotly==3.10.0
-gensim==4.3.1
-tqdm==4.64.0
+# Install PyTorch separately first (see README.md).
 numpy==1.23.2
+pandas==2.0.3
 scikit-learn==1.2.2
-matplotlib
-
-#statics
-scipy
-umap-learn
-
-# huggingface environment
-datasets==2.13.1
-huggingface-hub==0.14.1
+tqdm==4.64.0
 transformers==4.30.2
-sentence-transformers==2.2.2
+huggingface-hub==0.14.1
+wandb==0.32.0
+PyYAML==6.0.5
 
-# torch environment
-# torch== 2.9.0+cu128
-# torchvision==0.24.0+cu128
-# torchaudio==2.9.0+cu128
-pytorch-metric-learning==2.2.0
-# torchtext==0.18.0
+# Representation analysis is imported by main.py.
+matplotlib==3.10.9
+umap-learn==0.5.7
+# Keep UMAP's JIT dependency compatible with NumPy 1.23.2.
+numba==0.60.0
+
+# Statistical analysis
+scipy==1.13.1
+statsmodels==0.14.6
